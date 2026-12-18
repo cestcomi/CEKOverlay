@@ -1,0 +1,21 @@
+# Réglages des outils de vérification du code (CEKOverlay n'est pas un paquet installable : rien d'autre ici)
+# Vérifier : python -m ruff check
+[tool.ruff]
+line-length = 120
+extend-exclude = ["dist", "build", "archives"]
+cache-dir = "~/.cache/ruff-cekoverlay"     # hors du projet (dossier strict)
+
+[tool.ruff.lint]
+# PEP 8 (pycodestyle), pyflakes et ordre des imports ; les lignes vides de PEP 8 sont des règles « preview » de
+# ruff, nommées une à une (aucune autre règle « preview » n'est prise)
+select = ["E", "F", "W", "I"]
+preview = true
+explicit-preview-rules = true
+extend-select = ["E301", "E302", "E303", "E304", "E305", "E306"]
+
+[tool.ruff.lint.per-file-ignores]
+"cekoverlay/texts.py" = ["E501"]         # textes et aide : lignes longues admises
+"cekoverlay/usb_screen/texts.py" = ["E501"]   # idem pour l'écran USB
+"tests/*.py" = ["E3", "E401", "E402", "E501", "E701", "E702", "E731", "E741", "I001"]   # style compact des tests
+# test_usb_screen.py est lu par test_cekoverlay.py et prend ses outils (cek, w, check…) : F821 n'y voit pas ces noms
+"tests/test_usb_screen.py" = ["E3", "E401", "E402", "E501", "E701", "E702", "E731", "E741", "I001", "F821"]

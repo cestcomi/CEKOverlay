@@ -1,0 +1,14 @@
+# Compilation
+dist/
+build/
+__pycache__/
+*.pyc
+
+# Réglages et fichiers écrits par l'appli à côté de l'exe
+cekoverlay_*.json
+cekoverlay_*.json.*
+cekoverlay.log
+cekoverlay_selftest.txt
+cekoverlay_rapport_usb.txt
+*.cekprofile
+*.cekoverlay

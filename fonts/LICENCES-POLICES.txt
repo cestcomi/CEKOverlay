@@ -1,0 +1,83 @@
+CEKOverlay - fonts / polices
+=============================
+
+The fonts below are free fonts from the Google Fonts repository (https://github.com/google/fonts),
+shipped unmodified. Each folder holds the font files and the full text of their licence.
+Les polices ci-dessous sont des polices libres du dépôt Google Fonts, jointes sans modification.
+Chaque dossier contient les fichiers de la police et le texte complet de sa licence.
+
+Audiowide  (audiowide\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Names "Audiowide"
+    Files / fichiers : Audiowide-Regular.ttf
+
+Chakra Petch  (chakrapetch\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
+    Files / fichiers : ChakraPetch-Bold.ttf, ChakraPetch-Regular.ttf
+
+Exo 2  (exo2\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright 2013 The Exo 2 Project Authors (https://github.com/googlefonts/Exo-2.0)
+    Files / fichiers : Exo2[wght].ttf
+
+Josefin Sans  (josefinsans\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright 2010 The Josefin Sans Project Authors (https://github.com/ThomasJockin/JosefinSansFont-master), with Reserved Font Name "Josefin Sans".
+    Files / fichiers : JosefinSans[wght].ttf
+
+Jost  (jost\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type)
+    Files / fichiers : Jost[wght].ttf
+
+Limelight  (limelight\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright (c) 2011 by Sorkin Type Co (www.sorkintype.com),
+    with Reserved Font Name "Limelight".
+    Files / fichiers : Limelight-Regular.ttf
+
+Old Standard TT  (oldstandardtt\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright 2011 The Old Standard Project Authors (amkryukov@gmail.com)
+    Files / fichiers : OldStandard-Bold.ttf, OldStandard-Regular.ttf
+
+Orbitron  (orbitron\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name: "Orbitron"
+    Files / fichiers : Orbitron[wght].ttf
+
+Rajdhani  (rajdhani\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com).
+    Files / fichiers : Rajdhani-Bold.ttf, Rajdhani-Regular.ttf
+
+Saira Condensed  (sairacondensed\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
+    Files / fichiers : SairaCondensed-Bold.ttf, SairaCondensed-Regular.ttf
+
+Saira Stencil One  (sairastencilone\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright 2019 The Saira Stencil Project Authors (https://github.com/Omnibus-Type/Saira/SairaStencil)
+    Files / fichiers : SairaStencilOne-Regular.ttf
+
+Share Tech Mono  (sharetechmono\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright (c) 2012, Carrois Type Design, Ralph du Carrois (post@carrois.com www.carrois.com), with Reserved Font Name 'Share'
+    Files / fichiers : ShareTechMono-Regular.ttf
+
+Special Elite  (specialelite\LICENSE.txt)
+    Licence : Apache License 2.0
+    Copyright Astigmatic (AOETI), licensed under the Apache License, Version 2.0
+    Files / fichiers : SpecialElite-Regular.ttf
+
+Teko  (teko\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright 2023 The Teko Project Authors (https://www.github.com/googlefonts/teko)
+    Files / fichiers : Teko[wght].ttf
+
+VT323  (vt323\OFL.txt)
+    Licence : SIL Open Font License 1.1
+    Copyright 2011, The VT323 Project Authors (peter.hull@oikoi.com)
+    Files / fichiers : VT323-Regular.ttf
