@@ -1119,9 +1119,11 @@ class BlocksWorkspace(QWidget):
         self.canvas.set_data(items, images, self._sel, set(self._multi),
                              screen=self._screen_info(host, plan["target"], plan["fixed"]), background=background,
                              real_unit=self._host_unit(host))
-        if self._refit_view:
+        if self._refit_view and not self.dlg._live_timer.isActive():
+            # La nouvelle taille entière dans la vue, sans ancien cadrage décalé ; une seule fois, quand l'overlay l'a
+            # prise (pendant la frappe ou les flèches de L × H, la vue ne saute pas à chaque chiffre)
             self._refit_view = False
-            self.canvas.fit_all()           # la nouvelle taille entière dans la vue, sans ancien cadrage décalé
+            self.canvas.fit_all()
         self.canvas.set_grid(self.grid_cb.isChecked())
         self.canvas.set_grid_step(self.grid_step.value())
         self.canvas.set_bg_locked(bool(self.dlg._ui_get("bg_locked", False)))
@@ -2125,10 +2127,12 @@ class BlocksWorkspace(QWidget):
         self._apply()
 
     def _sync_size_fields(self, target, editable: bool):
-        # Champs L × H : toujours la vraie taille de l'overlay ; y écrire fixe la taille (pas pour l'écran USB). Un
-        # champ qui a déjà la valeur n'est pas réécrit (sa frappe en cours est gardée)
+        # Champs L × H : toujours la vraie taille de l'overlay ; y écrire fixe la taille (pas pour l'écran USB). Une
+        # taille fixe est montrée telle que demandée : l'overlay la prend un peu plus tard (après la pause de frappe),
+        # et sa taille d'avant écrite dans le champ effacerait la frappe ou les flèches en cours. Un champ qui a déjà
+        # la valeur n'est pas réécrit (sa frappe en cours est gardée)
         host = self.dlg._host()
-        if host is not None and editable:
+        if host is not None and editable and target is None:
             target = [host.width(), host.height()]
         for sp, v in ((self.dlg.plan_w_spin, target[0] if target else None),
                       (self.dlg.plan_h_spin, target[1] if target else None)):

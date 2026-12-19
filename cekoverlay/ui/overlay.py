@@ -213,6 +213,44 @@ class ImageFiller(QWidget):
         return QSize(1, 1)
 
 
+FRAME_RADIUS = 10                 # coins arrondis du cadre de l'overlay
+
+
+def frame_shape(w: int, h: int) -> QRectF:
+    # Le bord arrondi de l'overlay : son trait passe à un pixel du bord de la fenêtre
+    return QRectF(1, 1, max(0, w - 2), max(0, h - 2))
+
+
+class FrameEdge(QWidget):
+    # Bord de l'overlay posé par-dessus les blocs : un bloc qui dépasse du cadre (cadre rentré sur une horloge) est
+    # coupé au trait arrondi, sans liseré entre le trait et le bord de la fenêtre ; les clics passent au travers
+    def __init__(self, host):
+        super().__init__(host)
+        self._host = host
+        self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WA_NoSystemBackground, True)
+
+    def paintEvent(self, event):
+        pen = self._host.frame_pen()
+        if pen is None:
+            return               # fond invisible : ni trait ni coupe, les blocs gardent leurs bords
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = frame_shape(self.width(), self.height())
+        outside = QPainterPath()
+        outside.addRect(QRectF(self.rect()))
+        inner = QPainterPath()
+        half = pen.widthF() / 2
+        inner.addRoundedRect(r.adjusted(-half, -half, half, half), FRAME_RADIUS + half, FRAME_RADIUS + half)
+        p.setCompositionMode(QPainter.CompositionMode_Clear)
+        p.fillPath(outside.subtracted(inner), Qt.transparent)
+        p.setCompositionMode(QPainter.CompositionMode_SourceOver)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(r, FRAME_RADIUS, FRAME_RADIUS)
+        p.end()
+
+
 SETTINGS_PRELOAD_MS = 1500         # réglages chargés d'avance (import) un peu après le lancement
 FALLBACK_FONTS_MS = 1000           # polices de remplacement chargées une seconde après le lancement
 FALLBACK_WARM_TEXT = "⚠⚙▾✎⌖●"     # caractères des réglages et du badge absents des polices de l'overlay
@@ -420,7 +458,7 @@ class CEKOverlayWindow(QMainWindow):
             flags |= Qt.WindowStaysOnTopHint
         self.setWindowFlags(flags)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
-        self.setMinimumSize(120, 80)
+        self.setMinimumSize(PLAN_TARGET_MIN, PLAN_TARGET_MIN)
         self.setMouseTracking(True)
 
     def _build_ui(self):
@@ -488,6 +526,7 @@ class CEKOverlayWindow(QMainWindow):
         self.alert_banner.dismissed.connect(self._dismiss_source_alert)
         self.alert_badge = AlertBadge(central)
         self.alert_badge.clicked.connect(lambda: self.open_settings(SYSTEM_TAB_INDEX))
+        self.frame_edge = FrameEdge(self)       # au-dessus de tout le reste (remonté à chaque taille)
         self._alerts_sig = frozenset()          # alertes en cours
         self._alert_dismissed = frozenset()     # alertes déjà écartées (× ou onglet Système) : badge seulement
         self._hover_mode = False
@@ -2925,16 +2964,11 @@ class CEKOverlayWindow(QMainWindow):
         # l'overlay ni cliquer dans le vide.
         bg.setAlpha(max(1, alpha))
 
-        rect = self.rect().adjusted(1, 1, -1, -1)
+        rect = frame_shape(self.width(), self.height())
         painter.setBrush(bg)
-        border = None
-        if alpha == 0:
-            painter.setPen(Qt.NoPen)  # plus de bordure
-        else:
-            border = QColor(win.get("border_color", "#2A3142"))
-            border.setAlpha(min(255, alpha + 30))
-            painter.setPen(QPen(border, 1.2))
-        painter.drawRoundedRect(rect, 10, 10)
+        border = self.frame_pen()
+        painter.setPen(border if border is not None else Qt.NoPen)   # fond invisible : plus de bordure
+        painter.drawRoundedRect(rect, FRAME_RADIUS, FRAME_RADIUS)
 
         # Image de fond : au-dessus de la couleur de fond, sous les capteurs ; posée depuis le coin de la
         # fenêtre (0, 0), comme sur le plan, et coupée au bord arrondi
@@ -2947,15 +2981,31 @@ class CEKOverlayWindow(QMainWindow):
             if img_opacity > 0:
                 painter.save()
                 clip = QPainterPath()
-                clip.addRoundedRect(QRectF(rect), 10, 10)
+                clip.addRoundedRect(rect, FRAME_RADIUS, FRAME_RADIUS)
                 painter.setClipPath(clip)
                 painter.setOpacity(img_opacity)
                 painter.drawPixmap(0, 0, pm)
                 painter.restore()
                 if border is not None:           # la bordure reste visible par-dessus l'image
                     painter.setBrush(Qt.NoBrush)
-                    painter.setPen(QPen(border, 1.2))
-                    painter.drawRoundedRect(rect, 10, 10)
+                    painter.setPen(border)
+                    painter.drawRoundedRect(rect, FRAME_RADIUS, FRAME_RADIUS)
+
+    def frame_pen(self):
+        # Trait du bord de l'overlay (couleur du bord, un peu plus opaque que le fond) ; None quand le fond est
+        # invisible (opacité 0)
+        win = self.config["window"]
+        try:
+            alpha = max(0, min(255, int(win.get("bg_alpha", 195))))
+        except (TypeError, ValueError, OverflowError):
+            alpha = 195
+        if alpha == 0:
+            return None
+        border = QColor(win.get("border_color", "#2A3142"))
+        if not border.isValid():
+            border = QColor("#2A3142")
+        border.setAlpha(min(255, alpha + 30))
+        return QPen(border, 1.2)
 
     def _background_pixmap(self, w: int, h: int):
         # Image déjà ajustée (mode), assombrie, à la taille exacte de la fenêtre ; mise en cache
@@ -3240,6 +3290,10 @@ class CEKOverlayWindow(QMainWindow):
     def resizeEvent(self, event):
         self._render_content()
         super().resizeEvent(event)
+        edge = getattr(self, "frame_edge", None)
+        if edge is not None:
+            edge.setGeometry(self.rect())
+            edge.raise_()
         if self.hover_bar is not None and self.hover_bar.isVisible():
             self._show_hover_bar(True)      # la barre du survol reste dans son coin
         # La fenêtre des réglages affiche la taille conseillée pour l'image : on la tient à jour

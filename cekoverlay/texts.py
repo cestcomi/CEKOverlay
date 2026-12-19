@@ -1020,7 +1020,7 @@ _T = {
                         "L'overlay prend la taille de son image de fond (posée dans le coin)"),
     "plan_free_too_big": ('⚠ The overlay is larger than its screen ({w} × {h} px usable): what goes past the screen cannot be seen. Make it smaller with the corner of its frame.', "⚠ L'overlay est plus grand que son écran ({w} × {h} px utiles) : ce qui dépasse de l'écran ne se voit pas. Rapetissez-le avec le coin de son cadre."),
     "plan_size_h": ("H", "H"),
-    "tip_plan_size": ('The real size of the overlay in pixels (100 to 7680). Typing a size fixes it; the corner of its frame zooms everything, its right and bottom edges give room.', "La vraie taille de l'overlay en pixels (de 100 à 7680). Y écrire une taille la fixe ; le coin de son cadre zoome tout, ses bords droit et bas donnent de la place."),
+    "tip_plan_size": ('The real size of the overlay in pixels (32 to 7680). Typing a size fixes it; the corner of its frame zooms everything, its right and bottom edges give room.', "La vraie taille de l'overlay en pixels (de 32 à 7680). Y écrire une taille la fixe ; le coin de son cadre zoome tout, ses bords droit et bas donnent de la place."),
     "plan_overlay_zone": ("overlay", "overlay"),
     "btn_fit_block": ("⤢  Fit", "⤢  Ajuster"),
     "btn_fit_block_over": ("⚠  Fit", "⚠  Ajuster"),

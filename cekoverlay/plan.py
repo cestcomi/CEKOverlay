@@ -14,7 +14,7 @@ DEFAULT_PLAN = {"target": None, "fixed": False, "usb": False}
 # Overlay de l'écran USB (« usb ») : la taille de l'écran, couché ou debout, toujours fixe
 USB_SCREEN_SIZES = ([480, 320], [320, 480])
 # Taille donnée au cadre de l'overlay (L × H, bords du cadre) : largeur et hauteur en pixels, dans ces bornes
-PLAN_TARGET_MIN = 100
+PLAN_TARGET_MIN = 32
 PLAN_TARGET_MAX = 7680
 
 
