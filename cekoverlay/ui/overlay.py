@@ -182,6 +182,8 @@ def flush_layouts() -> None:
         QApplication.sendPostedEvents(None, kind)
 
 
+PLAN_RETRY_MS = 50              # ajustement demandé pendant la mesure des blocs : refait après elle
+
 # Part de l'overlay qui doit se voir sur les écrans, sinon il est ramené dans un écran
 ON_SCREEN_MIN_SHARE = 0.9
 
@@ -1451,20 +1453,32 @@ class CEKOverlayWindow(QMainWindow):
                 _W, H = plan_bbox([x["pos"] for x in blocks if x.get("pos") and x is not b])
                 # Cadre qui suit ses blocs : le bloc neuf garde la demi-case de marge des autres
                 m = PLAN_FRAME_MARGIN if clean_plan(self.config.get("plan"))["target"] is None else 0.0
-                b["pos"] = clean_pos([m, max(H, m), w, h])
+                # Premier lancement : un peu d'air entre la date et le titre du bloc de capteurs
+                gap = PLAN_FRAME_MARGIN if first_run and H and b.get("type") == "sensors" else 0.0
+                b["pos"] = clean_pos([m, max(H + gap, m), w, h])
                 if block_family(b) == "A":
                     b.setdefault("zoom", 100)       # nouveau bloc : son contenu à 100 %
             if first_run:
-                # Premier lancement : les blocs l'un sous l'autre, tous à la largeur du plus large
+                # Premier lancement : une colonne, à la largeur du bloc le plus large ; un bloc à zoom (horloge, date,
+                # boutons) garde la taille de son contenu, au milieu
                 width = max(b["pos"][2] for b in blocks)
                 for b in blocks:
-                    b["pos"][2] = width
+                    if block_family(b) == "A":
+                        x, y, w, h = b["pos"]
+                        b["pos"] = clean_pos([x + (width - w) / 2, y, w, h])
+                    else:
+                        b["pos"][2] = width
         finally:
             self._ensuring_plan = False
         self._structure_dirty = True
         return True
 
     def _ensure_plan_later(self):
+        if self._ensuring_plan:
+            # Demande livrée pendant la mesure des blocs (flush_layouts) : ils n'ont pas encore de place, l'overlay
+            # prendrait une taille vide ; refaite une fois la mesure finie
+            QTimer.singleShot(PLAN_RETRY_MS, self._ensure_plan_later)
+            return
         self._plan_pending = False
         if self.isVisible() and any(not b.get("pos") for b in self.config.get("blocks") or []):
             self._structure_dirty = True
@@ -2781,6 +2795,9 @@ class CEKOverlayWindow(QMainWindow):
         # Overlay chargé dont le cadre suit ses blocs : la taille enregistrée peut dater d'une autre mise en page
         # (blocs coupés ou trop d'espace) ; la fenêtre reprend la taille de son contenu, seulement si elle diffère
         if not self._loaded_fit:
+            return
+        if self._ensuring_plan:
+            QTimer.singleShot(PLAN_RETRY_MS, self._fit_loaded_frame)    # mesure en cours : voir _ensure_plan_later
             return
         self._loaded_fit = False
         try:

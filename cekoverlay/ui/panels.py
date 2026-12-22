@@ -88,6 +88,9 @@ from cekoverlay.blocks import (
     default_linear_settings,
     models_in_order,
     tab_text_color,
+    threshold_level,
+    threshold_spans,
+    thresholds_fall,
     title_on_frame,
 )
 from cekoverlay.paths import log_once
@@ -247,15 +250,30 @@ def gauge_color(item: dict, value) -> str:
     base = item.get("color", "#FF0000")
     if item.get("thresh") and value is not None:
         try:
-            lo, hi = sorted((float(item.get("warn", 70.0)), float(item.get("crit", 90.0))))
-            v = float(value)
+            level = threshold_level(float(value), float(item.get("warn", 70.0)), float(item.get("crit", 90.0)))
         except (TypeError, ValueError, OverflowError):
             return base
-        if v >= hi:
+        if level == "crit":
             return THRESH_CRIT_COLOR
-        if v >= lo:
+        if level == "warn":
             return THRESH_WARN_COLOR
     return base
+
+
+def segment_color(item: dict, lo: float, hi: float, k: int, n: int, value) -> str:
+    # Segment allumé avec « Couleur selon seuil » : quand plus haut = pire, la couleur de sa place sur l'échelle
+    # (vu-mètre, rouge en haut) ; quand plus bas = pire, tous de la couleur de la valeur (le bas, toujours allumé,
+    # serait toujours rouge)
+    if thresholds_fall(item.get("warn", 70.0), item.get("crit", 90.0)):
+        return gauge_color(item, value)
+    return gauge_color(item, lo + (k + 1) / n * (hi - lo))
+
+
+def threshold_fracs(item: dict, lo: float, hi: float) -> tuple:
+    # Zones avertissement (orange) et critique (rouge) d'un cadran, en fractions de l'échelle, dans le sens des seuils
+    (wa, wb), (ca, cb) = threshold_spans(item.get("warn", 70.0), item.get("crit", 90.0), lo, hi)
+    return ((gauge_fraction(wa, lo, hi), gauge_fraction(wb, lo, hi), THRESH_WARN_COLOR),
+            (gauge_fraction(ca, lo, hi), gauge_fraction(cb, lo, hi), THRESH_CRIT_COLOR))
 
 
 def format_gauge_value(value, decimals=None) -> str:
@@ -1910,7 +1928,7 @@ class GaugePanel(QWidget):
                     color = track
                 elif item.get("thresh") and not e.get("off"):
                     # Avec « Couleur selon seuil », chaque segment prend la couleur de sa propre place
-                    color = QColor(gauge_color(item, lo + (k + 1) / n * (hi - lo)))
+                    color = QColor(segment_color(item, lo, hi, k, n, e["value"]))
                 elif grad:
                     color = _mix(col, c2, k / max(1, n - 1))
                 else:
@@ -1960,10 +1978,8 @@ class GaugePanel(QWidget):
         if item.get("red_zone"):
             zw = max(2.0, d * 0.045)
             zr = QRectF(cx - rs + zw / 2, cy - rs + zw / 2, 2 * rs - zw, 2 * rs - zw)
-            a = gauge_fraction(min(item.get("warn", 70.0), item.get("crit", 90.0)), lo, hi)
-            b = gauge_fraction(max(item.get("warn", 70.0), item.get("crit", 90.0)), lo, hi)
-            self._arc(p, zr, 225 - 270 * a, -270 * (b - a), QColor(THRESH_WARN_COLOR), zw, Qt.FlatCap)
-            self._arc(p, zr, 225 - 270 * b, -270 * (1 - b), QColor(THRESH_CRIT_COLOR), zw, Qt.FlatCap)
+            for a, b, zone in threshold_fracs(item, lo, hi):
+                self._arc(p, zr, 225 - 270 * a, -270 * (b - a), QColor(zone), zw, Qt.FlatCap)
         for k in range(41):
             ang = math.radians(225 - 270 * k / 40)
             major = k % 4 == 0
@@ -2018,7 +2034,7 @@ class GaugePanel(QWidget):
             if not lit:
                 color = track
             elif item.get("thresh") and not e.get("off"):
-                color = QColor(gauge_color(item, lo + (k + 1) / n * (hi - lo)))
+                color = QColor(segment_color(item, lo, hi, k, n, e["value"]))
             elif grad:
                 color = _mix(col, c2, k / (n - 1))
             else:
@@ -2043,7 +2059,7 @@ class GaugePanel(QWidget):
                 if not lit:
                     color = track
                 elif item.get("thresh") and not e.get("off"):
-                    color = QColor(gauge_color(item, lo + (k + 1) / n * (hi - lo)))
+                    color = QColor(segment_color(item, lo, hi, k, n, e["value"]))
                 elif grad:
                     color = _mix(col, c2, k / (n - 1))
                 else:
@@ -2127,12 +2143,9 @@ class GaugePanel(QWidget):
                 self._arc(painter, ring, 180, -180, track_col, pw, Qt.FlatCap)
                 if item.get("thresh"):
                     # Zones avertissement (orange) et critique (rouge) sur le cadran
-                    lo = gauge_fraction(min(item.get("warn", 70.0), item.get("crit", 90.0)), e["lo"], e["hi"])
-                    hi = gauge_fraction(max(item.get("warn", 70.0), item.get("crit", 90.0)), e["lo"], e["hi"])
                     zw = max(3.0, d * 0.05)
-                    self._arc(painter, ring, 180 - 180 * lo, -180 * (hi - lo), QColor(THRESH_WARN_COLOR), zw,
-                              Qt.FlatCap)
-                    self._arc(painter, ring, 180 - 180 * hi, -180 * (1 - hi), QColor(THRESH_CRIT_COLOR), zw, Qt.FlatCap)
+                    for a, b, zone in threshold_fracs(item, e["lo"], e["hi"]):
+                        self._arc(painter, ring, 180 - 180 * a, -180 * (b - a), QColor(zone), zw, Qt.FlatCap)
                 tick_pen = QPen(unit_col, max(1.0, d * 0.015))
                 painter.setPen(tick_pen)
                 for k in range(5):
@@ -2891,8 +2904,7 @@ class LinearPanel(_ValueMixin, QWidget):
                 if on:
                     # Avec « Couleur selon seuil », chaque segment prend la couleur de sa propre valeur
                     lo, hi = self.scale_range()
-                    kv = lo + (k + 1) / n * (hi - lo)
-                    p.setBrush(QColor(gauge_color(g, kv)) if g["thresh"] else base)
+                    p.setBrush(QColor(segment_color(g, lo, hi, k, n, self._value)) if g["thresh"] else base)
                 else:
                     p.setBrush(track)
                 p.drawRoundedRect(rect(k / n, (k + 1) / n - gap, -th / 2, th), 1.5 * s, 1.5 * s)

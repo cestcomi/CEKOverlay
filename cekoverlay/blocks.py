@@ -103,12 +103,34 @@ def clean_display(raw) -> dict:
 ALERT_DEFAULTS = {"warn": 70.0, "crit": 90.0}
 
 
+def thresholds_fall(warn, crit) -> bool:
+    # Sens des seuils, donné par leur ordre : avertissement sous le critique (70 → 90 : température, charge), plus
+    # haut = pire ; avertissement au-dessus (50 → 30 : durée de vie d'un SSD, espace libre), plus bas = pire
+    return float(warn) > float(crit)
+
+
+def threshold_level(value: float, warn, crit) -> str:
+    # Niveau d'une valeur selon ses deux seuils, dans leur sens : "ok", "warn" ou "crit"
+    w, c = float(warn), float(crit)
+    if thresholds_fall(w, c):
+        return "crit" if value <= c else ("warn" if value <= w else "ok")
+    return "crit" if value >= c else ("warn" if value >= w else "ok")
+
+
+def threshold_spans(warn, crit, lo: float, hi: float) -> tuple:
+    # Zones avertissement et critique sur une échelle lo → hi, dans le sens des seuils : ((de, à), (de, à)) en
+    # valeurs (les dessins les ramènent à l'échelle)
+    w, c = float(warn), float(crit)
+    if thresholds_fall(w, c):
+        return (c, w), (lo, c)
+    return (w, c), (c, hi)
+
+
 def sensor_level(disp: dict, value):
     # Niveau d'un capteur placé selon ses deux seuils : "ok", "warn" ou "crit" ; None sans alerte
     if not disp.get("alert") or isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    lo, hi = sorted((disp.get("warn", ALERT_DEFAULTS["warn"]), disp.get("crit", ALERT_DEFAULTS["crit"])))
-    return "crit" if value >= hi else ("warn" if value >= lo else "ok")
+    return threshold_level(value, disp.get("warn", ALERT_DEFAULTS["warn"]), disp.get("crit", ALERT_DEFAULTS["crit"]))
 
 
 def resolve_display(placement, favorite, reading, lang=None) -> dict:
@@ -1006,11 +1028,10 @@ def new_block(btype: str, title: str = "", items=None, bid: str = "", gauge: dic
     return b
 
 
-def default_blocks(sensors: list) -> list[dict]:
-    # Boutons, horloge, date, puis un bloc de capteurs avec tous les capteurs affichés
-    # (les jauges s'ajoutent avec « + Ajouter un bloc »)
-    keys = [s["key"] for s in sensors if s.get("enabled", True)]
-    return [new_block(t) for t in SINGLE_BLOCK_TYPES] + [new_block("sensors", "", keys)]
+def default_blocks() -> list[dict]:
+    # Un overlay neuf : boutons, horloge et date seulement ; les capteurs, jauges et graphiques s'ajoutent avec
+    # « + Ajouter un bloc », à la place choisie
+    return [new_block(t) for t in SINGLE_BLOCK_TYPES]
 
 
 def ensure_panel_favorites(sensors: list, raw_blocks) -> list[dict]:
@@ -1140,7 +1161,7 @@ def clean_blocks(raw, sensors: list) -> list[dict]:
     # peut être placé dans plusieurs blocs. Pas de liste : les blocs d'un nouvel overlay ; une liste vide reste vide
     # (tous les blocs ont été supprimés)
     if not isinstance(raw, list):
-        return _number_blocks(default_blocks(sensors))
+        return _number_blocks(default_blocks())
     favorites = {s["key"] for s in sensors or [] if isinstance(s, dict) and s.get("key") and s.get("enabled", True)}
     # Favoris retirés (gardés décochés avec leur nom) : leurs places deviennent des emplacements
     retired = {s["key"]: s for s in sensors or [] if isinstance(s, dict) and s.get("key")

@@ -243,10 +243,10 @@ class BlocksWorkspace(QWidget):
         self.btn_add.setObjectName("primaryBtn")
         self.btn_add.setToolTip(tr("tip_ws_add"))
         self.btn_add.setMenu(dlg.block_add_menu)
-        # Sous le plan, à droite du zoom : la grille, cochée par défaut (retenue d'une fois sur l'autre)
+        # Sous le plan, à droite du zoom : la grille, décochée par défaut (retenue d'une fois sur l'autre)
         self.grid_cb = QCheckBox("▦  " + tr("chk_plan_grid"))
         self.grid_cb.setToolTip(tr("tip_plan_grid"))
-        self.grid_cb.setChecked(not dlg._ui_get("grid_off", False))
+        self.grid_cb.setChecked(not dlg._ui_get("grid_off", True))
         self.grid_cb.toggled.connect(self._on_grid_toggled)
         # Son pas, en pixels de l'overlay (retenu) : les blocs s'aimantent à ses lignes
         self.grid_step = QSpinBox()
@@ -1036,10 +1036,13 @@ class BlocksWorkspace(QWidget):
 
     def _first_view(self):
         # Première fois à l'écran (mise en page faite) : l'inspecteur à sa place retenue ou au plus étroit, le plan
-        # cadré sur l'overlay (lisible, au lieu de l'écran entier où l'overlay est petit)
+        # cadré sur l'overlay (lisible, au lieu de l'écran entier où l'overlay est petit). Tout premier affichage du
+        # plan : en taille réelle (100 %), l'overlay tel qu'il est à l'écran, s'il y tient
         try:
             self._restore_split()
-            self.canvas.fit_overlay()
+            if self.dlg._ui_get("plan_seen", False) or not self.canvas.show_real_size():
+                self.canvas.fit_overlay()
+            self.dlg._ui_set("plan_seen", True)
         except RuntimeError:
             pass                            # espace déjà reconstruit
 

@@ -30,11 +30,13 @@ from cekoverlay.backgrounds import (
 )
 from cekoverlay.blocks import (
     CUSTOM_NAME_MAX,
+    DEFAULT_SENSOR_STYLE,
     HW_NAME_MAX,
     SINGLE_BLOCK_TYPES,
     block_image_names,
     clean_blocks,
     clean_sensor_style,
+    default_blocks,
     ensure_panel_favorites,
     item_keys,
     new_block,
@@ -50,7 +52,7 @@ from cekoverlay.paths import (
     log_once,
     settings_read_only,
 )
-from cekoverlay.plan import DEFAULT_PLAN, PLAN_GRID_RANGE, USB_SCREEN_SIZES, clean_plan
+from cekoverlay.plan import DEFAULT_PLAN, PLAN_GRID_RANGE, PLAN_TARGET_MIN, USB_SCREEN_SIZES, clean_plan
 from cekoverlay.schedule import clean_schedule, drop_overlay_alarms
 from cekoverlay.sources.base import SENSOR_SOURCES, is_sensor_key, split_sensor_key
 from cekoverlay.sources.lhm import LHM_DEFAULT_PORT
@@ -150,6 +152,21 @@ PROFILE_FORMAT = 5
 PROFILE_NAME_MAX = CUSTOM_NAME_MAX
 PROFILE_NOTE_MAX = 1000
 DEFAULT_PROFILE_NAMES = {"en": "Default", "fr": "Défaut"}
+# Favoris du tout premier profil : des capteurs de la source Windows (cochée d'office) qui existent sur tous les PC,
+# sans nom de disque, de carte réseau ou de carte graphique ; cochés, placés dans le bloc « Exemple » (first_block)
+FIRST_FAVORITES = (
+    ("win:cpu:total", "Total CPU Usage"),
+    ("win:mem:load", "Physical Memory Load"),
+    ("win:mem:used", "Physical Memory Used"),
+    ("win:vol:C:used", "C: Used Space"),
+)
+# Bloc « Exemple » du tout premier profil : titre, puis nom court de chaque favori (dans l'ordre de FIRST_FAVORITES)
+# dans la langue du premier lancement, et couleur de sa valeur
+FIRST_BLOCK_TITLES = {"en": "Example", "fr": "Exemple"}
+FIRST_BLOCK_NAMES = {"en": ("CPU", "Memory", "Memory used", "Drive C: used"),
+                     "fr": ("Processeur", "Mémoire", "Mémoire utilisée", "Disque C: utilisé")}
+FIRST_BLOCK_COLORS = ("#4EA8DE", "#B388FF", "#5DD39E", "#F4A259")
+FIRST_BLOCK_BORDER = "#6B7FA8"
 # Dans le profil : tout ce qui touche à l'apparence, au contenu, à la taille et à la position
 PROFILE_WINDOW_KEYS = (
     "x", "y", "width", "height", "bg_alpha", "bg_color", "border_color",
@@ -161,7 +178,7 @@ AUTOSTART_DELAY_RANGE = (5, 60)
 # Plages des entiers de la fenêtre : un profil abîmé ou importé ne doit pas empêcher le lancement
 WINDOW_INT_RANGES = {
     "x": (-32000, 32000), "y": (-32000, 32000),             # écrans à gauche ou au-dessus : négatif permis
-    "width": (120, 16000), "height": (80, 16000),           # taille minimale de l'overlay : 120 × 80
+    "width": (PLAN_TARGET_MIN, 16000), "height": (PLAN_TARGET_MIN, 16000),   # taille minimale de l'overlay
     "bg_alpha": (0, 255),
     "autostart_delay": AUTOSTART_DELAY_RANGE,
 }
@@ -306,7 +323,7 @@ def _clean_ui_state(value) -> dict:
     lw = value.get("ws_list_w")
     if type(lw) is int and 50 <= lw <= 4000:
         out["ws_list_w"] = lw
-    for k in ("tips_off", "grid_off", "bg_locked"):
+    for k in ("tips_off", "grid_off", "bg_locked", "plan_seen"):
         if isinstance(value.get(k), bool):
             out[k] = value[k]
     gp = value.get("grid_px")
@@ -430,10 +447,10 @@ def _normalize_config(data: dict, panel_favorites: bool = True) -> dict:
 
 
 def clean_sources_config(value) -> dict:
-    # Une source jamais réglée est décochée : au premier lancement, l'utilisateur coche lui-même celles
-    # qu'il a (HWiNFO et LibreHardwareMonitor sont des programmes à installer : inutile de les chercher toutes les
-    # 2 s sur un PC qui ne les a pas)
-    v = value if isinstance(value, dict) else {}
+    # Sources jamais réglées : Windows seule cochée (toujours là) ; HWiNFO et LibreHardwareMonitor sont des
+    # programmes à installer : l'utilisateur les coche lui-même (inutile de les chercher toutes les 2 s sur un PC qui
+    # ne les a pas)
+    v = value if isinstance(value, dict) else {"win": True}
     out = {s: bool(v.get(s, False)) for s in SENSOR_SOURCES}
     try:
         port = int(v.get("lhm_port", LHM_DEFAULT_PORT))
@@ -526,6 +543,19 @@ _OVERLAYS = {"file": None, "list": []}
 
 def default_overlay_name(lang: str | None = None) -> str:
     return DEFAULT_OVERLAY_NAMES.get(lang or get_language(), DEFAULT_OVERLAY_NAMES["en"])
+
+
+def first_block(lang: str) -> dict:
+    # Bloc de capteurs du tout premier profil : les favoris de départ, avec un cadre et sans fond, pour montrer ce
+    # qu'est un bloc. Un overlay ajouté ensuite n'en a pas (default_blocks)
+    names = FIRST_BLOCK_NAMES.get(lang, FIRST_BLOCK_NAMES["en"])
+    items = [{"key": key, "style": dict(DEFAULT_SENSOR_STYLE, value_color=color), "display": {"name": name}}
+             for (key, _hw), name, color in zip(FIRST_FAVORITES, names, FIRST_BLOCK_COLORS, strict=True)]
+    b = new_block("sensors", FIRST_BLOCK_TITLES.get(lang, FIRST_BLOCK_TITLES["en"]), items)
+    b["rows"] = "spread"
+    b["style"].update(border=True, border_color=FIRST_BLOCK_BORDER, fill=False, title_mode="inset",
+                      title_align="center")
+    return b
 
 
 def new_overlay_id(taken) -> str:
@@ -1596,6 +1626,11 @@ def load_config() -> dict:
         # Première utilisation avec les profils : les réglages actuels deviennent le profil par défaut
         _LOAD_BLOCKED["file"] = None
         full = _normalize_config(raw)
+        if not on_disk and "selected_sensors" not in raw:
+            # Tout premier lancement : quelques capteurs de Windows déjà en favoris, montrés dans un bloc d'exemple
+            full["selected_sensors"] = [{"key": k, "hw_name": n, "enabled": True} for k, n in FIRST_FAVORITES]
+            full["blocks"] = clean_blocks([*default_blocks(), first_block(full["language"])],
+                                          full["selected_sensors"])
         name = DEFAULT_PROFILE_NAMES.get(full["language"], "Default")
         fname = profile_file_for_name(name)
         if profile_path(fname).exists():

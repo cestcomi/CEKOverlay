@@ -66,6 +66,7 @@ from cekoverlay.blocks import (
     resolve_display,
     slot_kind,
     slot_kind_for_unit,
+    thresholds_fall,
 )
 from cekoverlay.fonts import styled_font
 from cekoverlay.texts import DATE_FORMAT_DEFAULT, DATE_FORMATS, format_overlay_date, format_overlay_time, tr
@@ -86,6 +87,19 @@ from cekoverlay.ui.widgets import (
     decimals_combo,
     spacing_spin,
 )
+
+
+def threshold_dir_label() -> QLabel:
+    # Ligne qui dit le sens des seuils, donné par leur ordre (avertissement au-dessus du critique : plus bas = pire)
+    lbl = QLabel(tr("thresh_rises"))
+    lbl.setStyleSheet(INFO_TEXT_STYLE)
+    lbl.setToolTip(tr("tip_thresh_dir"))
+    return lbl
+
+
+def sync_threshold_dir(lbl: QLabel, warn: float, crit: float):
+    lbl.setText(tr("thresh_falls" if thresholds_fall(warn, crit) else "thresh_rises"))
+
 
 # Champs de l'éditeur d'une jauge, d'un graphique, d'une jauge linéaire qui vont dans son « display » (ou le capteur)
 PANEL_DISPLAY_CTRLS = ("sensor", "sensor2", "title", "show_title", "unit_cb", "decimals", "slot_kind", "name1", "name2",
@@ -547,6 +561,11 @@ class BlockEditorsMixin:
             c[f] = self._value_spin()
             row.add(QLabel(tr(key)), c[f])
         box.addLayout(row)
+        c["thresh_dir"] = threshold_dir_label()
+        for f in ("warn", "crit"):
+            c[f].valueChanged.connect(lambda _v, c=c: sync_threshold_dir(c["thresh_dir"], c["warn"].value(),
+                                                                         c["crit"].value()))
+        box.addWidget(c["thresh_dir"])
         form.addRow(tr("row_gauge_thresh"), box)
 
     def _load_panel_editor(self, kind: str, raw: dict):

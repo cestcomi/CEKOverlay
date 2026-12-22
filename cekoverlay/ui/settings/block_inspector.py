@@ -87,6 +87,7 @@ from cekoverlay.ui.bg_window import BackgroundWindow, shown_label
 from cekoverlay.ui.icons import IconButton, fill_icon_combo
 from cekoverlay.ui.panels import BLOCK_IMAGE_DRAW_SIZE, BlockStyleEditor, SensorStyleEditor
 from cekoverlay.ui.plan_parts import WS_SECTION_LINE_COLOR, WS_SECTION_STYLE, host_unit, section_heading
+from cekoverlay.ui.settings.block_editors import sync_threshold_dir, threshold_dir_label
 from cekoverlay.ui.theme import ACTIVE_TEXT_COLOR, INFO_TEXT_STYLE, ITEMS_WINDOW_BTN_STYLE, MENU_STYLE
 from cekoverlay.ui.widgets import (
     PANEL_FIELD_W,
@@ -393,8 +394,10 @@ class BlockInspectorMixin:
         av.addWidget(self.item_alert_title)
         self.item_alert_hint = WrapLabel(tr("hint_sensor_alert"))
         self.item_alert_hint.setStyleSheet(INFO_TEXT_STYLE)
+        self.item_alert_dir = threshold_dir_label()
         av.addWidget(self.item_alert_cb)
         av.addLayout(arow)
+        av.addWidget(self.item_alert_dir)
         av.addWidget(self.item_alert_hint)
         self.block_items_widget = QWidget()
         self.block_items_widget.setLayout(items_box)
@@ -1688,11 +1691,16 @@ class BlockInspectorMixin:
             self.item_crit_spin.setValue(d.get("crit", ALERT_DEFAULTS["crit"]))
         finally:
             self._blocks_updating = False
+        self._sync_alert_dir()
         for wdg in (self.item_alert_cb, self.item_warn_spin, self.item_crit_spin):
             wdg.setEnabled(bool(key))
 
+    def _sync_alert_dir(self):
+        sync_threshold_dir(self.item_alert_dir, self.item_warn_spin.value(), self.item_crit_spin.value())
+
     def _on_item_alert(self, field: str, value):
         # Case ou seuil de l'alerte : pour toutes les lignes choisies (comme les décimales)
+        self._sync_alert_dir()
         _b, key = self._current_item()
         if key:
             self._on_item_display(key, field, value)

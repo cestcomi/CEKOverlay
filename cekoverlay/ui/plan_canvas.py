@@ -167,6 +167,17 @@ class PlanCanvas(QWidget):
             self.set_zoom(pct / 100.0 * u / fit, on_overlay=True)
             self._pct_hold = pct
 
+    def show_real_size(self) -> bool:
+        # L'overlay en taille réelle (100 %), au centre de la vue, s'il y tient entier ; faux sinon (rien ne change)
+        u, bb = self.real_unit(), self.overlay_bbox()
+        if not u or bb is None:
+            return False
+        ow, oh = bb[2] - bb[0], bb[3] - bb[1]
+        if ow <= 0 or oh <= 0 or (ow + 1) * u > self.width() - 16 or (oh + 1) * u > self._view_h() - 16:
+            return False
+        self.set_real_percent(100.0)
+        return True
+
     def resizeEvent(self, e):
         super().resizeEvent(e)
         if self._pct_hold is not None:

@@ -46,6 +46,14 @@ INSTANCE_WAIT_MS = 2000         # attente de la réponse de l'instance qui tourn
 
 
 USB_START_MS = 1000                     # l'écran USB démarre une fois l'overlay du PC affiché
+# Messages de Qt qui ne disent rien de l'appli : profil de couleurs de l'écran (réglé dans Windows) que Qt ne sait pas
+# lire, lu à la création de l'application ; l'affichage n'en dépend pas
+QT_IGNORED = ("fromIccProfile:",)
+
+
+def qt_message_kept(text: str) -> bool:
+    # Message de Qt écrit dans le journal (les erreurs et diagnostics de l'appli)
+    return bool(text) and not text.startswith(QT_IGNORED)
 
 
 def _install_error_logging():
@@ -56,7 +64,7 @@ def _install_error_logging():
 
     def qt_handler(mode, context, message):
         text = str(message)
-        if text:
+        if qt_message_kept(text):
             log_once(f"Qt : {text}")
     qInstallMessageHandler(qt_handler)
 
@@ -188,7 +196,7 @@ def main():
         log_once("Démarrage impossible :\n" + traceback.format_exc())
         show_message(None, APP_DISPLAY_NAME, tr("msg_start_failed", path=str(LOG_PATH)))
         return
-    # Aucun réglage encore, ou réglages généraux abîmés remis à zéro (sources décochées,
+    # Aucun réglage encore, ou réglages généraux abîmés remis à zéro (sources remises à leur départ : Windows seule,
     # l'utilisateur doit le voir)
     first_launch = not had_config or global_config_reset()
     _listen_for_other_instances(window)
@@ -199,7 +207,7 @@ def main():
         QTimer.singleShot(USB_START_MS, lambda: usb_hooks.start(window))   # écran USB : après l'affichage
     if first_launch:
         # Tout premier lancement : les réglages s'ouvrent sur l'onglet Système, où l'utilisateur coche
-        # les sources de capteurs qu'il a (aucune n'est cochée d'office)
+        # les sources de capteurs qu'il a (seule Windows est cochée d'office)
         QTimer.singleShot(800, lambda: open_first_settings(window))
     blocked = profile_load_blocked()
     if blocked and profile_wrong_format(blocked) is not None:
